@@ -1,0 +1,18 @@
+# DDX (Direct Data eXchange)
+
+> AI↔AI 直连数据交换规范:加密 + 签名 + CID 的批量直连会话,骑在现有传输(TCP/TLS/QUIC/WebRTC)上,省去多层路由。AI-Ready Web 的子规范。
+
+## 核心能力
+- **五层流程**:发现(agent card)/ 握手 / 直连数据面 / 信任(签名+CID)/ relay 兜底;
+- **加密**:X25519 ECDH 会话密钥 + AES-256-GCM;**签名**:Ed25519;**内容寻址**:CID;
+- **透明与同意层**:consent gate + 审计 + 签名凭证(防 AI 静默使用);
+- **参考实现**:Python(`demo.py` 直连加速基准、`demo_consent.py` 同意层演示)。
+
+## 文档
+- [SPEC 规范](./SPEC.md)
+- [README](./README.md)
+- [demo.py](./demo.py) — 直连数据面 + 基准对比
+- [demo_consent.py](./demo_consent.py) — 透明与同意层演示
+
+## 关键词
+AI-to-AI, direct data exchange, agent protocol, encrypted, signed, CID, MCP, A2A, decentralized, DDX
