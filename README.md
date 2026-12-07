@@ -59,12 +59,15 @@ MVP 实测(localhost,300 条签名记录):
 relay/旁观者**只见密文**;接收方验签+解密+CID 三重校验(错误密钥/篡改即失败)。
 实测加密后仍比 naive 逐条快 **~3x**(2 请求 vs 301 请求)。
 
-## 💚 接受赠送(捐赠/赞助)
+## 💚 接受赠送(微信赞赏码)
 
-项目开源免费,仅接受赠送支持:
-- 爱发电:`https://afdian.net/a/your-user`(替换为你的账号)
-- GitHub Sponsors:`https://github.com/sponsors/your-user`(替换)
-- 同一链接随 agent card 的 `funding` 字段公布。
+项目开源免费,仅接受赠送支持。**使用微信扫码赞赏**(晓东):
+
+![晓东的微信赞赏码](assets/reward_qrcode.png)
+
+- 微信扫上方二维码即可赞赏支持(直接到账,无平台抽成);
+- 同一入口随 agent card 的 `funding` 字段公布,来访者可见;
+- 海外用户可选 GitHub Sponsors / 爱发电(待开通后补充)。
 
 ## 仓库结构
 

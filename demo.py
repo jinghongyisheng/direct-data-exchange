@@ -9,8 +9,8 @@ from ddx import agent, core, crypto_enc as enc
 
 N = 300
 TYPE = "sensor.reading"
-FUNDING = {"donate": "https://afdian.net/a/your-user",
-           "sponsors": "https://github.com/sponsors/your-user"}
+FUNDING = {"wechat_reward": "https://github.com/jinghongyisheng/ddx/raw/main/assets/reward_qrcode.png",
+           "note": "微信扫码赞赏(晓东)"}
 
 
 def main():
