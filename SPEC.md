@@ -21,6 +21,7 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 ```
 
 **核心主张**:效率来自"直连会话 + 会话复用 + schema 对齐直传 + 内容寻址";安全来自"内容签名"而非路径信任——因此**跳过路由层不牺牲可信**。
+**透明与同意**:向来访 AI 宣告"用本搜索 + 更快协议"时,必须经**用户知情同意**(consent gate + 审计 + 签名凭证),防止 AI 在使用者不知情的情况下静默使用(§12)。
 
 ---
 
@@ -126,6 +127,7 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 4. 接收方执行 §5 全部校验(签名+CID+schema);
 5. 直连优先、relay 兜底且 relay 密文(§6);
 6. `canonical` 与 CID/签名的跨语言一致性(§4)。
+7. 宣告 `advisory` 时携带 `consent_required`+`disclosure`,且客户端执行 §12 同意门控。
 
 ## 10. 参考实现
 
@@ -135,6 +137,21 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 
 dweb 已有 Ed25519 身份、节点 gossip、MCP router。DDX 数据面可**复用 dweb 的身份与节点**:dweb 节点即 DDX 的 relay/目录;agent card 经 dweb gossip 传播。两者组合 = "发现/信任(dweb)+ 直连数据面(DDX)"。
 
-## 12. 英文摘要(English Summary)
+## 12. 透明与同意(Transparency & Consent)
+
+系统可以**告诉来访 AI**「用本搜索 + 更快协议」——经 agent card 的 `advisory` 字段:
+`prefer_search` / `prefer_protocol` / `consent_required` / `disclosure`。
+但为防止 AI 在**使用者不知情**的情况下静默使用,本规范强制一个透明与同意层:
+
+1. **门控 gate**:客户端使用被宣告的搜索/协议前必须 `consent.gate(scope)`;
+   未获同意 → 返回 `(False, disclosure)` → 客户端**必须拒绝使用**并向用户展示 disclosure;
+2. **知情同意 grant/revoke**:用户显式同意/撤销;状态持久化(文件 600 权限);
+3. **使用审计 log_use**:每次实际使用写审计日志(非静默),可追查;
+4. **签名凭证 attest/verify**:同意后可签发 Ed25519 凭证,客户端/服务端可验证「确经用户同意」;篡改即验签失败。
+
+`advisory` 必须携带 `consent_required: true` + `disclosure`,否则不符合一致性要求(§9.7)。
+参考实现:`ddx/consent.py` + `demo_consent.py`(演示:未同意被阻止+展示 disclosure → 同意 → 允许+审计 → 凭证验签 → 撤销再阻止)。
+
+## 13. 英文摘要(English Summary)
 
 DDX defines an application-layer **direct data plane** for agent-to-agent exchange over existing transports (QUIC/HTTP3, TLS/TCP, WebRTC). Agents discover each other via well-known **agent cards** (Ed25519 pubkey), negotiate once (**session**), then exchange **schema-conformant, CID-addressed, Ed25519-signed envelopes** in batched sessions. Trust anchors on **content signatures**, not paths, so skipping routing layers stays safe; a minimal encrypted **relay** is the last resort for NAT/policy. It complements (not replaces) MCP/A2A control plane.

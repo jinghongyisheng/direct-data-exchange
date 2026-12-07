@@ -57,11 +57,12 @@ class AgentNode:
     """一个 agent:暴露 card/content/session/exchange,持有签名记录库。"""
 
     def __init__(self, name, capabilities=("data.exchange",),
-                 schemas=(core.SCHEMA,), port=0):
+                 schemas=(core.SCHEMA,), port=0, advisory=None):
         self.identity = core.gen_identity()
         self.name = name
         self.capabilities = list(capabilities)
         self.schemas = list(schemas)
+        self.advisory = advisory
         self.records = {}        # cid -> record
         self.by_type = {}        # type -> [cid]
         self.sessions = set()
@@ -78,7 +79,7 @@ class AgentNode:
             self.identity, self.name, self.capabilities,
             {"card": self.url() + "/card", "session": self.url() + "/session",
              "exchange": self.url() + "/exchange", "content": self.url() + "/content/"},
-            self.schemas)
+            self.schemas, advisory=self.advisory)
 
     def put(self, typ, payload):
         rec = core.make_record(typ, payload)

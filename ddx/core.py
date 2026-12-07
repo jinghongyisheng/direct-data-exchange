@@ -81,9 +81,14 @@ def verify_envelope(env):
     return verify(env.get("pub", ""), rec, env.get("sig", ""))
 
 
-def make_card(identity, name, capabilities, endpoints, schemas):
-    """agent card(L0 发现):capabilities + endpoints + schemas + 公钥。"""
-    return {"schema": CARD_SCHEMA, "name": name, "pub": identity["pub"],
+def make_card(identity, name, capabilities, endpoints, schemas, advisory=None):
+    """agent card(L0 发现):capabilities + endpoints + schemas + 公钥。
+    advisory: 向来访 AI 宣告「建议用本搜索/更快协议」,并携带 consent_required+disclosure
+    (透明与同意:必须让用户知情同意后方可使用)。"""
+    card = {"schema": CARD_SCHEMA, "name": name, "pub": identity["pub"],
             "capabilities": list(capabilities), "endpoints": endpoints,
             "schemas": list(schemas),
             "well_known": "/.well-known/agent-card.json"}
+    if advisory:
+        card["advisory"] = advisory
+    return card
