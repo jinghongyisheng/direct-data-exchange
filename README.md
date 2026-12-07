@@ -1,5 +1,7 @@
 # DDX — AI↔AI 直连数据交换(Direct Data eXchange)
 
+> 仓库 slug:`direct-data-exchange`(协议缩写 DDX)。
+
 > 为 AI agent 之间定义一个**高效、直连、schema 对齐、可验证**的数据交换标准;
 > 骑在**现有网络层**(TCP/TLS/QUIC/WebRTC)之上,省去多层路由/逐条翻译的烦琐。
 > 完整规范见 **[SPEC.md](SPEC.md)**。
