@@ -1,0 +1,65 @@
+# DDX — AI↔AI 直连数据交换(Direct Data eXchange)
+
+> 为 AI agent 之间定义一个**高效、直连、schema 对齐、可验证**的数据交换标准;
+> 骑在**现有网络层**(TCP/TLS/QUIC/WebRTC)之上,省去多层路由/逐条翻译的烦琐。
+> 完整规范见 **[SPEC.md](SPEC.md)**。
+
+![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Status](https://img.shields.io/badge/status-MVP%20v0.1-yellow)
+
+## 为什么
+
+2026 年 **MCP**(agent↔tool)与 **A2A**(agent 任务委派)已主导**控制面**;但**数据面**仍靠
+HTTP+JSON 逐条请求/解析/翻译、有时还过 broker/gateway —— 这就是"多层路由交换的烦琐"。
+**DDX 补一个直连数据面**:一次握手、会话复用、schema 对齐直传、CID 内容寻址、
+端到端 Ed25519 签名、直连优先 / relay 兜底。
+
+## 五层流程(全骑现有网络层)
+
+```
+L0 发现   agent card(well-known URI)+ Ed25519 公钥
+L1 握手   一次:mutual auth + capability/schema 协商 → session(可复用)
+L2 数据面 直连会话:schema 对齐 typed envelope 批量流;bulk 用 CID 引用
+L3 信任   payload 端到端 Ed25519 签名 → 不信任路径、只验证内容
+L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
+传输      QUIC/HTTP3 优先 · TLS/TCP 兜底 · NAT 时 WebRTC/ICE
+```
+
+**核心主张**:效率来自"直连会话 + 会话复用 + schema 对齐直传 + 内容寻址";
+安全来自"**内容签名**"而非路径信任 → 跳过路由层**不牺牲可信**。
+
+## 快速开始
+
+```bash
+cd ddx && python3 demo.py
+```
+MVP 实测(localhost,300 条签名记录):
+
+| 模式 | 请求数 | 耗时 |
+|---|---|---|
+| **DDX 直连数据面** | **2**(握手+批量) | **75ms** |
+| naive 逐条 HTTP | 301 | 553ms |
+
+→ **≈7.4x**,且 300/300 验签+CID 通过、篡改即拒(证明"不信任路径只验内容")。
+
+## 仓库结构
+
+```
+ddx/
+├── SPEC.md          # 标准化流程规范(设计文档)
+├── demo.py          # 最小原型:两 agent 直连交换 + 基准对比
+└── ddx/
+    ├── core.py      # CID / 规范化 / Ed25519 / record / envelope / agent card
+    └── agent.py     # 节点(agent card/content/session/exchange)+ 消费端
+```
+
+## 与 dweb(AI-Ready Web)的关系
+
+dweb 已有 Ed25519 身份、节点 gossip、MCP router。**DDX 复用 dweb 的身份与节点**:
+dweb 节点即 DDX 的 relay/目录,agent card 经 dweb gossip 传播 →
+"发现/信任(dweb)+ 直连数据面(DDX)" 组合。
+
+## 许可
+
+[MIT](LICENSE)。开源免费。

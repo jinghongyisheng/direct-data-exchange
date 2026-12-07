@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+# 私钥/身份(勿提交)
+*.pem
+owner_key.json
+node_identity.json
+*_identity.json
+.env
+.env.*
+.DS_Store
