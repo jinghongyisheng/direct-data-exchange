@@ -53,6 +53,19 @@ MVP 实测(localhost,300 条签名记录):
 
 详见 [SPEC.md §12](SPEC.md) 与 `demo_consent.py`。
 
+## 核心协议内容加密
+
+线上传输的 record 内容**加密**(X25519 ECDH 会话密钥 + AES-256-GCM),叠加 Ed25519 签名:
+relay/旁观者**只见密文**;接收方验签+解密+CID 三重校验(错误密钥/篡改即失败)。
+实测加密后仍比 naive 逐条快 **~3x**(2 请求 vs 301 请求)。
+
+## 💚 接受赠送(捐赠/赞助)
+
+项目开源免费,仅接受赠送支持:
+- 爱发电:`https://afdian.net/a/your-user`(替换为你的账号)
+- GitHub Sponsors:`https://github.com/sponsors/your-user`(替换)
+- 同一链接随 agent card 的 `funding` 字段公布。
+
 ## 仓库结构
 
 ```

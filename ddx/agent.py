@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""DDX 代理节点:HTTP 服务(agent card / content / session / exchange)+ 消费端。
-L1 握手(/session)、L2 直连数据面(/exchange 批量)、L0 发现(/card)、内容寻址(/content/<cid>)。"""
+"""DDX 代理节点:HTTP 服务(card/content/session/exchange)+ 消费端。
+核心协议内容**加密**:X25519 ECDH 会话密钥 + AES-256-GCM;叠加 Ed25519 签名(真实性)。
+relay/旁观者只见密文;接收方验签+解密+CID 校验。"""
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import requests
 
 from . import core
+from . import crypto_enc as enc
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -27,6 +29,7 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path == "/list":
             return self._send(200, {"cids": list(n.records.keys())})
         if self.path.startswith("/content/"):
+            # 参考存储端点(供 CID 完整性/naive 基线);DDX 线协议走加密 exchange
             c = self.path.split("/content/", 1)[1]
             rec = n.records.get(c)
             return self._send(200, rec) if rec else self._send(404, {"error": "no cid"})
@@ -39,13 +42,17 @@ class _Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(ln) or b"{}")
         except Exception:
             body = {}
-        if self.path == "/session":                      # L1 握手
+        if self.path == "/session":                       # L1 握手 + ECDH 派生会话密钥
             return self._send(200, n.new_session(body))
-        if self.path == "/exchange":                     # L2 直连数据面(批量)
-            if body.get("session") not in n.sessions:
+        if self.path == "/exchange":                      # L2 直连数据面(加密批量)
+            sess = body.get("session")
+            if sess not in n.sessions:
                 return self._send(401, {"error": "bad session"})
+            key = n.session_keys.get(sess)
+            if not key:
+                return self._send(401, {"error": "no session key"})
             cids = n.by_type.get(body.get("type"), [])
-            envs = [core.make_envelope(n.identity, n.records[c]) for c in cids]
+            envs = [n.make_encrypted_envelope(c, key) for c in cids]
             return self._send(200, {"envelopes": envs})
         return self._send(404, {"error": "not found"})
 
@@ -54,18 +61,18 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 class AgentNode:
-    """一个 agent:暴露 card/content/session/exchange,持有签名记录库。"""
-
     def __init__(self, name, capabilities=("data.exchange",),
-                 schemas=(core.SCHEMA,), port=0, advisory=None):
+                 schemas=(core.SCHEMA,), port=0, advisory=None, funding=None):
         self.identity = core.gen_identity()
         self.name = name
         self.capabilities = list(capabilities)
         self.schemas = list(schemas)
         self.advisory = advisory
-        self.records = {}        # cid -> record
-        self.by_type = {}        # type -> [cid]
+        self.funding = funding          # 接受赠送/捐赠链接
+        self.records = {}
+        self.by_type = {}
         self.sessions = set()
+        self.session_keys = {}
         self._srv = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
         self._srv.node = self
         self.port = self._srv.server_address[1]
@@ -75,11 +82,14 @@ class AgentNode:
         return f"http://127.0.0.1:{self.port}"
 
     def card(self):
-        return core.make_card(
+        c = core.make_card(
             self.identity, self.name, self.capabilities,
             {"card": self.url() + "/card", "session": self.url() + "/session",
              "exchange": self.url() + "/exchange", "content": self.url() + "/content/"},
             self.schemas, advisory=self.advisory)
+        if self.funding:
+            c["funding"] = self.funding
+        return c
 
     def put(self, typ, payload):
         rec = core.make_record(typ, payload)
@@ -88,30 +98,56 @@ class AgentNode:
         self.by_type.setdefault(typ, []).append(c)
         return c
 
+    def make_encrypted_envelope(self, c, key):
+        rec = self.records[c]
+        cid_ = core.cid(rec)
+        pt = core.canonical(rec)
+        nonce, ct = enc.encrypt(key, pt, aad=cid_.encode())
+        sig = core.sign(self.identity["priv"],
+                        {"cid": cid_, "ct": enc.b64e(ct), "nonce": enc.b64e(nonce)})
+        return {"cid": cid_, "ct": enc.b64e(ct), "nonce": enc.b64e(nonce),
+                "pub": self.identity["pub"], "sig": sig, "enc": "aes-256-gcm"}
+
     def new_session(self, body):
-        tok = core.random_token()
-        self.sessions.add(tok)
-        return {"session": tok, "schema": core.SCHEMA,
-                "codec": "json+ed25519", "transport": "http-keepalive"}
+        sess = core.random_token()
+        px = enc.gen_x25519()
+        shared = enc.exchange_with(px, body.get("x", ""))
+        info = core.canonical(sorted([body.get("pub", ""), self.identity["pub"]]))
+        self.session_keys[sess] = enc.derive_key(shared, sess.encode(), info)
+        self.sessions.add(sess)
+        return {"session": sess, "schema": core.SCHEMA,
+                "codec": "json+ed25519+aes256gcm",
+                "transport": "http-keepalive", "x": enc.pub_hex(px)}
 
     def stop(self):
         self._srv.shutdown()
 
 
 class Consumer:
-    """消费端 agent:发现→握手→批量交换 / 或 naive 逐条(基线)。"""
-
     def __init__(self):
         self.identity = core.gen_identity()
-        self.s = requests.Session()          # keep-alive 复用连接
+        self.s = requests.Session()
+        self._x = None
+        self.session = None
+        self.session_key = None
+        self.peer_ed = None
 
     def card(self, base):
-        return self.s.get(base + "/card", timeout=5).json()
+        card = self.s.get(base + "/card", timeout=5).json()
+        self.peer_ed = card.get("pub")
+        return card
 
     def handshake(self, base, want=core.SCHEMA):
+        self._x = enc.gen_x25519()
         r = self.s.post(base + "/session",
-                        json={"pub": self.identity["pub"], "want": want}, timeout=5)
-        return r.json()
+                        json={"pub": self.identity["pub"], "x": enc.pub_hex(self._x),
+                              "want": want}, timeout=5)
+        data = r.json()
+        self.session = data["session"]
+        shared = enc.exchange_with(self._x, data["x"])
+        info = core.canonical(sorted([self.identity["pub"], self.peer_ed or ""]))
+        self.session_key = enc.derive_key(shared, self.session.encode(), info)
+        return data
 
     def list_cids(self, base):
         return self.s.get(base + "/list", timeout=5).json()["cids"]
@@ -119,7 +155,21 @@ class Consumer:
     def exchange_batch(self, base, session, typ):
         r = self.s.post(base + "/exchange",
                         json={"session": session, "type": typ}, timeout=20)
-        return r.json()["envelopes"]
+        envs = r.json()["envelopes"]
+        records, verified = [], 0
+        for e in envs:
+            ok_sig = core.verify(e["pub"], {"cid": e["cid"], "ct": e["ct"],
+                                             "nonce": e["nonce"]}, e["sig"])
+            try:
+                pt = enc.decrypt(self.session_key, enc.b64d(e["nonce"]),
+                                 enc.b64d(e["ct"]), aad=e["cid"].encode())
+            except Exception:
+                continue
+            rec = json.loads(pt)
+            if ok_sig and core.cid(rec) == e["cid"]:
+                verified += 1
+                records.append(rec)
+        return {"records": records, "envelopes": envs, "verified": verified}
 
     def fetch_content(self, base, c):
         return self.s.get(base + f"/content/{c}", timeout=5).json()

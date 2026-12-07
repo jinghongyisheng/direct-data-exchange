@@ -1,40 +1,51 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""DDX 最小原型:两个 agent 走直连数据面交换签名记录,并与 naive 逐条 HTTP 对比。
+"""DDX 最小原型:两 agent 走直连数据面交换【加密+签名】记录 + 基准对比 + 赠送链接。
 运行: python3 demo.py
 """
 import time
 
-from ddx import agent, core
+from ddx import agent, core, crypto_enc as enc
 
 N = 300
 TYPE = "sensor.reading"
+FUNDING = {"donate": "https://afdian.net/a/your-user",
+           "sponsors": "https://github.com/sponsors/your-user"}
 
 
 def main():
-    producer = agent.AgentNode("producer-agent")
+    producer = agent.AgentNode("producer-agent", funding=FUNDING)
     for i in range(N):
         producer.put(TYPE, {"sensor": f"s{i}", "value": i * 1.5, "unit": "c"})
     consumer = agent.Consumer()
 
-    print("=== L0 发现:agent card ===")
+    print("=== L0 发现:agent card(含 funding 接受赠送链接)===")
     card = consumer.card(producer.url())
-    print(f"  {card['name']} | caps={card['capabilities']} | schemas={card['schemas']}")
+    print(f"  {card['name']} | caps={card['capabilities']}")
+    print(f"  funding(接受赠送): {card.get('funding')}")
 
-    print(f"=== L1-L2 直连数据面:握手 + 批量交换 {N} 条(签名+CID)===")
+    print(f"=== L1-L2 直连数据面:握手(ECDH)+ 加密批量交换 {N} 条 ===")
     t0 = time.perf_counter()
     sess = consumer.handshake(producer.url())
-    envs = consumer.exchange_batch(producer.url(), sess["session"], TYPE)
+    res = consumer.exchange_batch(producer.url(), sess["session"], TYPE)
     t_direct = time.perf_counter() - t0
-    ok = sum(1 for e in envs if core.verify_envelope(e))
-    print(f"  直连: 2 次请求 / {len(envs)} 条 / 验签+CID 通过 {ok}/{len(envs)} "
-          f"/ {t_direct * 1000:.1f}ms")
+    print(f"  直连: 2 次请求 / {len(res['records'])} 条 / 验签+解密+CID 通过 "
+          f"{res['verified']}/{len(res['envelopes'])} / {t_direct * 1000:.1f}ms")
 
-    bad = dict(envs[0])
-    bad["record"] = dict(envs[0]["record"])
-    bad["record"]["payload"] = {"tampered": True}
-    print("  篡改内容后验签(应 False,证明'不信任路径只验内容'):",
-          core.verify_envelope(bad))
+    e0 = res["envelopes"][0]
+    leak = ("sensor" in e0["ct"]) or ("value" in e0["ct"])
+    print("  密文是否泄漏明文(应 False):", leak)
+    try:
+        enc.decrypt(b"\x00" * 32, enc.b64d(e0["nonce"]), enc.b64d(e0["ct"]),
+                    aad=e0["cid"].encode())
+        print("  错误密钥解密: UNEXPECTED 成功")
+    except Exception:
+        print("  错误密钥解密失败(机密性成立)✓")
+    bad = dict(e0)
+    bad["ct"] = enc.b64e(b"tampered")
+    print("  篡改密文后验签(应 False):",
+          core.verify(bad["pub"], {"cid": bad["cid"], "ct": bad["ct"],
+                                   "nonce": bad["nonce"]}, bad["sig"]))
 
     print(f"=== naive 基线:逐条 HTTP {N} 次 ===")
     t0 = time.perf_counter()
@@ -45,8 +56,8 @@ def main():
 
     print("=== 对比 ===")
     speed = t_naive / max(t_direct, 1e-9)
-    print(f"  耗时: 直连 {t_direct * 1000:.1f}ms  vs  naive {t_naive * 1000:.1f}ms  →  {speed:.1f}x")
-    print(f"  请求数: 直连 2  vs  naive {len(cids) + 1}(省去逐条建连/解析的往返)")
+    print(f"  耗时: 直连(加密) {t_direct * 1000:.1f}ms vs naive {t_naive * 1000:.1f}ms → {speed:.1f}x")
+    print(f"  请求数: 直连 2 vs naive {len(cids) + 1}")
     producer.stop()
 
 

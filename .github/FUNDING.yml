@@ -1,0 +1,4 @@
+# 接受赠送/捐赠配置(开源免费,仅接受赠送)
+# 把 your-user 替换为你的真实账号
+github: [your-user]
+custom: ["https://afdian.net/a/your-user"]

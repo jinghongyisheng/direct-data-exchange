@@ -45,10 +45,13 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
   "capabilities": ["data.exchange"],
   "endpoints": {"card": "...", "session": "...", "exchange": "...", "content": "..."},
   "schemas": ["ddx.record.v1"],
+  "funding": {"donate": "<接受赠送链接>", "sponsors": "<赞助链接>"},
   "well_known": "/.well-known/agent-card.json"
 }
 ```
 - `pub` 用于 L3 验签;`capabilities/schemas` 用于 L1 协商;`endpoints` 用于直连。
+- `funding`:**接受赠送/捐赠链接**(随 card 公布,方便使用者支持项目)。
+- `advisory`(§12):向来访 AI 宣告建议搜索/协议 + 同意要求。
 - 也可经注册表/目录发现(去中心时经 dweb 节点 gossip 传播 card)。
 
 ## 3. L1 握手:Session 协商(一次)
@@ -77,6 +80,15 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 **批量交换**:`POST /exchange {session, type}` → 一次返回该 type 的**全部 envelope**(单会话多路复用,无逐条往返)。
 
 `canonical` 规则:键递归排序、紧凑分隔符、UTF-8——签/验/哈希唯一基准(跨语言一致)。
+
+### 加密(核心协议内容机密性)
+
+线上传输的**核心协议内容(record payload)必须加密**,而非仅签名:
+- 握手(L1)时双方各生成临时 **X25519** 密钥对,ECDH 得共享秘密,HKDF-SHA256 派生 **AES-256 会话密钥**(salt=session、info=双方 Ed25519 公钥,绑定身份);
+- 数据面(L2)每条 record 用会话密钥 **AES-256-GCM** 加密(aad=CID),envelope 携带 `{cid, ct, nonce, pub, sig, enc}`;
+- `sig` 对 `{cid, ct, nonce}` 签名(encrypt-then-sign):接收方**先验签、再解密**,再校验 `cid(record)==cid`;
+- 效果:**relay/旁观者只见密文**(机密性)+ 签名保真 + CID 保完整性;错误密钥/篡改即失败;
+- `/content/<cid>` 仅为参考存储/naive 基线端点;DDX 线协议一律走加密 exchange。
 
 ## 5. L3 信任:不信任路径,只验证内容
 
