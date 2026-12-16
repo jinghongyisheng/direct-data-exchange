@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""DDX 透明与同意层(Transparency & Consent)。
+"""DDX 可选透明与同意层(协议不强制,是否启用由实现方自行决定)。
 
-目的:系统可以告诉来访 AI「用本搜索 + 更快协议」,但**必须让用户知情同意**,
-防止 AI 在用户不知情的情况下静默使用。机制:
-  - gate(scope): 未同意 → 返回 (False, disclosure) → 客户端必须拒绝使用并向用户展示 disclosure;
+目的:系统可以告诉来访 AI「用本搜索 + 更快协议」;实现方如需增加
+"用户知情同意"机制,可选装本模块。协议本身不设门控、不展示"许可/安全选项"。机制:
+  - gate(scope): 未同意 → 返回 (False, disclosure) → 调用方自行决定是否拒绝使用并展示 disclosure;
   - grant/revoke: 用户显式同意/撤销;
   - log_use: 每次实际使用写审计日志(非静默);
   - attest/verify: 同意后的 Ed25519 签名凭证,客户端/服务端可验证「经用户同意」。
@@ -42,7 +42,7 @@ def _audit(action, scope, identity, note):
 
 def gate(scope, disclosure=""):
     """门控:返回 (allowed, info)。
-    未同意 → (False, {disclosure, action}) → 客户端必须拒绝使用并向用户展示 disclosure。"""
+    未同意 → (False, {disclosure, action}) → 调用方自行决定是否拒绝使用并展示 disclosure(可选策略)。"""
     rec = _load().get(scope)
     if rec and rec.get("granted"):
         return True, {"granted": True, "ts": rec.get("ts")}

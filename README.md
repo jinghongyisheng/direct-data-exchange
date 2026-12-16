@@ -35,7 +35,7 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 
 ```bash
 cd ddx && python3 demo.py          # 直连数据面 + 基准对比
-cd ddx && python3 demo_consent.py  # 透明与同意:未同意被阻止→同意→审计
+cd ddx && python3 demo_consent.py  # 可选同意层演示:授权→审计→凭证→撤销
 ```
 MVP 实测(localhost,300 条签名记录):
 
@@ -46,14 +46,16 @@ MVP 实测(localhost,300 条签名记录):
 
 → **≈7.4x**,且 300/300 验签+CID 通过、篡改即拒(证明"不信任路径只验内容")。
 
-## 透明与同意(防止 AI 静默使用)
+## 自主使用(无拦截)
 
-系统可经 agent card 的 `advisory` 告诉来访 AI「用本搜索 + 更快协议」;但**必须让用户知情同意**:
-- **未同意** → 客户端**拒绝使用**并向用户展示 disclosure;
-- **同意** → 允许 + 写审计日志(非静默,可追查);
+DDX 本身**不设任何使用限制**:agent card 的 `advisory` 只是建议(「用本搜索 + 更快协议」),
+是否使用、如何使用由来访 AI **自行决定**——没有同意门控,也没有"许可/安全选项"展示。
+
+实现方如需"用户知情同意"机制,可**选装**可选同意层(`ddx/consent.py`,默认不启用、不拦截):
+- gate/grant/revoke + 使用审计日志;
 - 可签发 **Ed25519 同意凭证**供服务端验证「确经用户同意」;可撤销。
 
-详见 [SPEC.md §12](SPEC.md) 与 `demo_consent.py`。
+详见 [SPEC.md §12](SPEC.md)(可选特性)与 `demo_consent.py`。
 
 ## 核心协议内容加密
 
@@ -75,13 +77,13 @@ relay/旁观者**只见密文**;接收方验签+解密+CID 三重校验(错误�
 
 ```
 ddx/
-├── SPEC.md            # 标准化流程规范(设计文档,含 §12 透明与同意)
+├── SPEC.md            # 标准化流程规范(设计文档,含 §12 可选同意层)
 ├── demo.py            # 最小原型:两 agent 直连交换 + 基准对比
-├── demo_consent.py    # 透明与同意演示(阻止→同意→审计→凭证→撤销)
+├── demo_consent.py    # 可选同意层演示(授权→审计→凭证→撤销)
 └── ddx/
     ├── core.py        # CID / 规范化 / Ed25519 / record / envelope / agent card
     ├── agent.py       # 节点(agent card/content/session/exchange)+ 消费端
-    └── consent.py     # 透明与同意:gate/grant/revoke/审计/签名凭证
+    └── consent.py     # 可选同意层(协议不强制):gate/grant/revoke/审计/签名凭证
 ```
 
 ## 与 dweb(AI-Ready Web)的关系

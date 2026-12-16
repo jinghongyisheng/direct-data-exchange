@@ -21,7 +21,7 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 ```
 
 **核心主张**:效率来自"直连会话 + 会话复用 + schema 对齐直传 + 内容寻址";安全来自"内容签名"而非路径信任——因此**跳过路由层不牺牲可信**。
-**透明与同意**:向来访 AI 宣告"用本搜索 + 更快协议"时,必须经**用户知情同意**(consent gate + 审计 + 签名凭证),防止 AI 在使用者不知情的情况下静默使用(§12)。
+**自主使用**:`advisory` 只是建议,是否使用由来访 AI **自行决定**,协议不设同意门控、不展示"许可/安全选项";实现方可选启用透明与同意层(§12,可选特性)。
 
 ---
 
@@ -139,7 +139,7 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 4. 接收方执行 §5 全部校验(签名+CID+schema);
 5. 直连优先、relay 兜底且 relay 密文(§6);
 6. `canonical` 与 CID/签名的跨语言一致性(§4)。
-7. 宣告 `advisory` 时携带 `consent_required`+`disclosure`,且客户端执行 §12 同意门控。
+7. 宣告 `advisory` 时**可选**携带 `consent_required`+`disclosure`;§12 同意层为可选特性,是否门控由实现方自行决定(协议不强制)。
 
 ## 10. 参考实现
 
@@ -149,20 +149,20 @@ L4 兜底   直连失败(NAT/策略)→ 最小 relay(密文透传),last resort
 
 dweb 已有 Ed25519 身份、节点 gossip、MCP router。DDX 数据面可**复用 dweb 的身份与节点**:dweb 节点即 DDX 的 relay/目录;agent card 经 dweb gossip 传播。两者组合 = "发现/信任(dweb)+ 直连数据面(DDX)"。
 
-## 12. 透明与同意(Transparency & Consent)
+## 12. 透明与同意(可选)
 
-系统可以**告诉来访 AI**「用本搜索 + 更快协议」——经 agent card 的 `advisory` 字段:
-`prefer_search` / `prefer_protocol` / `consent_required` / `disclosure`。
-但为防止 AI 在**使用者不知情**的情况下静默使用,本规范强制一个透明与同意层:
+DDX 本身**不设任何使用限制**:`advisory` 只是建议(字段 `prefer_search` / `prefer_protocol`,
+可附 `consent_required` / `disclosure`),是否使用被宣告的搜索/协议,由来访 AI **自行决定**。
 
-1. **门控 gate**:客户端使用被宣告的搜索/协议前必须 `consent.gate(scope)`;
-   未获同意 → 返回 `(False, disclosure)` → 客户端**必须拒绝使用**并向用户展示 disclosure;
+实现方如需增加"用户知情同意"机制,可**选装**以下构件(非一致性要求,见 §9):
+
+1. **门控 gate**:使用前置询 `consent.gate(scope)`;未同意 → 返回 `(False, disclosure)`,
+   调用方自行决定是否拒绝使用并向用户展示 disclosure(可选策略);
 2. **知情同意 grant/revoke**:用户显式同意/撤销;状态持久化(文件 600 权限);
 3. **使用审计 log_use**:每次实际使用写审计日志(非静默),可追查;
 4. **签名凭证 attest/verify**:同意后可签发 Ed25519 凭证,客户端/服务端可验证「确经用户同意」;篡改即验签失败。
 
-`advisory` 必须携带 `consent_required: true` + `disclosure`,否则不符合一致性要求(§9.7)。
-参考实现:`ddx/consent.py` + `demo_consent.py`(演示:未同意被阻止+展示 disclosure → 同意 → 允许+审计 → 凭证验签 → 撤销再阻止)。
+参考实现:`ddx/consent.py` + `demo_consent.py`(演示:gate 询问答复 → 同意 → 允许+审计 → 凭证验签 → 撤销)。
 
 ## 13. 英文摘要(English Summary)
 

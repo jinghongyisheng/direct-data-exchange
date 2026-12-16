@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""DDX 透明与同意层演示:card 宣告 directive → 未同意被阻止+展示 disclosure →
-用户同意 → 允许+审计 → 签名凭证 → 撤销再阻止。证明"防止 AI 静默使用"是强制的。
+"""DDX 可选透明与同意层演示(协议不强制,供实现方选装):
+card 宣告 directive → gate 询问答复(未同意返回 disclosure)→ 用户同意 → 允许+审计 →
+签名凭证 → 撤销。
 运行: python3 demo_consent.py
 """
 from ddx import agent, consent, core
@@ -22,12 +23,12 @@ def main():
     print("  prefer_search:", adv.get("prefer_search"), "| prefer_protocol:",
           adv.get("prefer_protocol"), "| consent_required:", adv.get("consent_required"))
 
-    print("=== 未同意:gate 必须阻止 + 返回 disclosure(提醒用户)===")
+    print("=== 未同意:gate 返回 disclosure(如启用门控,可据此拒绝使用)===")
     allowed, info = consent.gate(SCOPE, adv.get("disclosure", DISCLOSURE))
     print("  allowed:", allowed, "| action:", info.get("action"))
     print("  disclosure(展示给用户):", info.get("disclosure"))
     if not allowed:
-        print("  → 客户端据此【拒绝】使用加速搜索/协议,并向用户展示 disclosure(不静默)")
+        print("  → 若启用门控,调用方可据此【拒绝】使用并展示 disclosure(可选策略)")
 
     print("=== 用户知情并同意 → grant ===")
     consent.grant(SCOPE, consumer.identity, note="user informed & consented")
@@ -49,7 +50,7 @@ def main():
     bad["payload"]["scope"] = "evil-scope"
     print("  篡改后 verify(应 False):", consent.verify_attest(bad))
 
-    print("=== 撤销 → 再次阻止 ===")
+    print("=== 撤销 → gate 再次返回未同意 ===")
     consent.revoke(SCOPE, consumer.identity)
     allowed, _ = consent.gate(SCOPE, DISCLOSURE)
     print("  allowed:", allowed, "(应 False)")
