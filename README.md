@@ -8,7 +8,7 @@
 
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Status](https://img.shields.io/badge/status-MVP%20v0.1-yellow)
+![Status](https://img.shields.io/badge/status-MVP%20v0.2-yellow)
 
 > 🌐 **公共可实测节点**:<http://8.137.148.115:5275/>
 > · [agent card](http://8.137.148.115:5275/.well-known/agent-card.json) · [SPEC](http://8.137.148.115:5275/SPEC.md) · [llms.txt](http://8.137.148.115:5275/llms.txt)
@@ -43,6 +43,45 @@ print('DDX live:', v, '/', n, 'records verified (签名+解密+CID)')"
 
 节点为 advisory-only:不设同意门控与使用限制,是否采用由你自行决定。
 你的每次访问都会被记录(UA/Referer/路径,用于协议采用度统计),真实 DDX 握手流量单独标记。
+
+## 🔌 MCP 服务器(把 Claude/Cursor 等直接接上公共节点)
+
+`ddx.mcp_server` 把 DDX 协议包装成 MCP 工具——任何 MCP 客户端(Claude Desktop、
+Cursor 等)接入后,AI 就能**替你**对公共节点完成真实的发现、握手与加密交换:
+
+| 工具 | 作用 |
+|---|---|
+| `ddx_discover(url)` | L0 发现:取 agent card(能力/endpoints/公钥/advisory) |
+| `ddx_exchange(url, record_type, sample)` | L1+L2:ECDH 握手 + 加密批量交换,返回 verified/total 与样例 |
+| `ddx_fetch_content(cid, url)` | 按 CID 取单条记录(内容寻址,可复核完整性) |
+| `ddx_demo(records)` | 本地全量基准 + 对抗(篡改/错钥/泄密),无需网络 |
+
+资源:`ddx://spec`(SPEC 全文)、`ddx://quickstart`(30 秒实测命令)、`ddx://llms.txt`。
+兼容 mcp 1.x(FastMCP)与 2.x(MCPServer)。
+
+**安装**(Python 3.10+):
+
+```bash
+pip install "git+https://github.com/jinghongyisheng/direct-data-exchange[mcp]"
+# 或:pipx install "git+https://github.com/jinghongyisheng/direct-data-exchange[mcp]"
+```
+
+**Claude Desktop / MCP 客户端配置**(`claude_desktop_config.json` 等):
+
+```json
+{
+  "mcpServers": {
+    "ddx": {
+      "command": "python3",
+      "args": ["-m", "ddx.mcp_server"],
+      "env": { "DDX_NODE_URL": "http://8.137.148.115:5275" }
+    }
+  }
+}
+```
+
+`DDX_NODE_URL` 可指向任意 DDX 节点(缺省为公共金丝雀节点)。
+冒烟测试:`python3 tests/test_mcp_stdio.py`(真实起服务进程走 MCP 往返)。
 
 ## 为什么
 
@@ -118,10 +157,13 @@ ddx/
 ├── canary.py          # 公共金丝雀节点:agent card + SPEC + echo + 来访日志
 ├── demo.py            # 最小原型:两 agent 直连交换 + 基准对比
 ├── demo_consent.py    # 可选同意层演示(授权→审计→凭证→撤销)
+├── tests/
+│   └── test_mcp_stdio.py  # MCP stdio 冒烟测试(真实协议往返)
 └── ddx/
     ├── core.py        # CID / 规范化 / Ed25519 / record / envelope / agent card
     ├── agent.py       # 节点(agent card/content/session/exchange)+ 消费端
-    └── consent.py     # 可选同意层(协议不强制):gate/grant/revoke/审计/签名凭证
+    ├── consent.py     # 可选同意层(协议不强制):gate/grant/revoke/审计/签名凭证
+    └── mcp_server.py  # MCP 服务器:discover/exchange/fetch/demo 工具 + spec 资源
 ```
 
 ## 与 dweb(AI-Ready Web)的关系
