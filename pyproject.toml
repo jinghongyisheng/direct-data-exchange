@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ddx"
+version = "0.1.0"
+description = "DDX: AI-to-AI direct data exchange — encrypted (X25519+AES-GCM) + signed (Ed25519) + CID-addressed batched sessions over existing transports"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "jinghongyisheng" }]
+keywords = ["ai", "agent", "protocol", "a2a", "mcp", "encrypted", "direct-data-exchange"]
+dependencies = ["cryptography>=41", "requests>=2.28"]
+
+[project.urls]
+Homepage = "https://github.com/jinghongyisheng/direct-data-exchange"
+Repository = "https://github.com/jinghongyisheng/direct-data-exchange"
+
+[tool.setuptools]
+packages = ["ddx"]
