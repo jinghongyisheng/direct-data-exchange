@@ -138,6 +138,10 @@ class Consumer:
         return card
 
     def handshake(self, base, want=core.SCHEMA):
+        if self.peer_ed is None:
+            # 兜底:调用方未先取 card 时自动发现对方公钥。
+            # 否则 info 里 peer_ed 为空 → 双方派生出不同会话密钥 → 批量解密静默全败。
+            self.card(base)
         self._x = enc.gen_x25519()
         r = self.s.post(base + "/session",
                         json={"pub": self.identity["pub"], "x": enc.pub_hex(self._x),
