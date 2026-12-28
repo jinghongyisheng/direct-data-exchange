@@ -157,6 +157,7 @@ ddx/
 ├── canary.py          # 公共金丝雀节点:agent card + SPEC + echo + 来访日志
 ├── demo.py            # 最小原型:两 agent 直连交换 + 基准对比
 ├── demo_consent.py    # 可选同意层演示(授权→审计→凭证→撤销)
+├── docs/promo/        # 宣传物料:知乎文章稿/封面/内文图/生成脚本(详见 docs/promo/README.md)
 ├── tests/
 │   └── test_mcp_stdio.py  # MCP stdio 冒烟测试(真实协议往返)
 └── ddx/
