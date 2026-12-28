@@ -9,7 +9,7 @@ from ddx import agent, core, crypto_enc as enc
 
 N = 300
 TYPE = "sensor.reading"
-FUNDING = {"wechat_reward": "https://github.com/jinghongyisheng/ddx/raw/main/assets/reward_qrcode.png",
+FUNDING = {"wechat_reward": "https://github.com/jinghongyisheng/direct-data-exchange/raw/main/assets/reward_qrcode.png",
            "note": "微信扫码赞赏(晓东)"}
 
 
